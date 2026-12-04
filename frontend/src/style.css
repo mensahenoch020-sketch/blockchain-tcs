@@ -173,3 +173,67 @@ tr:last-child td { border-bottom: 0; }
   .admin-form { grid-template-columns: 1fr; }
   .page { padding-block: 34px 45px; }
 }
+
+.skip-link { position: fixed; z-index: 5; top: 12px; left: 12px; padding: 10px 14px; color: white; background: #102944; border-radius: 8px; transform: translateY(-160%); }
+.skip-link:focus { transform: none; }
+.topbar nav a:not(.top-action) { padding: 8px 2px; border-bottom: 2px solid transparent; }
+.topbar nav a.active:not(.top-action) { border-bottom-color: #0b8d7e; }
+.footer-links, .footer-links a { display: flex; align-items: center; gap: 10px; }
+.footer-links { flex-wrap: wrap; gap: 18px; }
+.footer-links a { font-weight: 650; }
+.hero { position: relative; }
+.hero::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(#c7f9f409 1px, transparent 1px), linear-gradient(90deg, #c7f9f409 1px, transparent 1px);
+  background-size: 38px 38px; mask-image: radial-gradient(ellipse at 78% 48%, #000 0%, transparent 72%);
+}
+.hero-grid { position: relative; }
+.how-card { display: block; height: 100%; }
+.how-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #087769; }
+.how-card:hover { border-color: #83c4b8; box-shadow: 0 10px 25px #143e5620; }
+.sidebar-help { display: flex; align-items: center; gap: 8px; padding: 12px 8px 3px; color: #a9e9dc; font-size: .86rem; }
+.sidebar-help:hover { text-decoration: underline; text-underline-offset: 3px; }
+.guide-hero { color: #f4fafc; background: radial-gradient(ellipse at right top, #1c5365, #112a46 66%); padding-block: 50px 55px; }
+.guide-hero h1 { margin: 12px 0; font-size: clamp(2.35rem, 5vw, 4rem); }
+.guide-hero p { max-width: 52ch; color: #d4e4ed; font-size: 1.02rem; line-height: 1.6; }
+.guide-layout { display: grid; grid-template-columns: 245px minmax(0, 1fr); gap: 22px; align-items: start; padding-block: 30px 65px; }
+.guide-nav { display: grid; gap: 5px; padding: 10px; }
+.guide-nav a { display: flex; align-items: center; gap: 9px; padding: 10px; border-radius: 8px; font-size: .9rem; font-weight: 650; }
+.guide-nav a svg { flex-shrink: 0; color: #087769; }
+.guide-nav a:hover, .guide-nav a.active { background: #e0f3ee; color: #075e53; }
+.guide-content { display: grid; gap: 17px; }
+.guide-article { padding: clamp(18px, 3.5vw, 34px); }
+.guide-article h2 { font-size: clamp(1.37rem, 3.4vw, 2rem); margin-bottom: 10px; }
+.guide-article h3 { font-size: 1.08rem; margin-bottom: 5px; }
+.guide-article p { line-height: 1.6; color: #4e6278; }
+.guide-steps { list-style: decimal; padding-inline-start: 1.5rem; margin-block: 20px; }
+.guide-steps li { padding: 11px 0 11px 9px; border-bottom: 1px solid #e4edf2; }
+.guide-steps li::marker { color: #087769; font-weight: 750; }
+.faq h2, .faq summary { display: flex; align-items: center; gap: 9px; }
+.faq h2 svg, .faq summary svg { color: #087769; flex-shrink: 0; }
+.faq summary { cursor: pointer; font-weight: 650; padding-block: 12px; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary span { flex: 1; }
+.faq details { border-bottom: 1px solid #e4edf2; }
+.faq details p { padding: 0 0 12px; }
+.faq details[open] summary svg:last-child { transform: rotate(180deg); }
+
+@media (max-width: 720px) {
+  .guide-layout { grid-template-columns: 1fr; gap: 15px; }
+  .guide-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guide-hero { padding-block: 35px; }
+}
+@media (max-width: 610px) {
+  .topbar nav { width: 100%; }
+  .topbar nav .top-action { margin-inline-start: auto; }
+  .guide-nav a { padding: 8px 5px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-grid > div:first-child, .hero-illustration, .guide-article, .result { animation: enter-page 380ms ease-out both; }
+  .hero-illustration { animation-delay: 70ms; }
+  .art-check { animation: float-badge 4s ease-in-out; }
+  .button, .secondary, .small-button, .how-card, .guide-nav a, .faq summary svg { transition: background-color 160ms, border-color 160ms, transform 160ms, box-shadow 160ms; }
+  .how-card:hover { transform: translateY(-3px); }
+  @keyframes enter-page { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes float-badge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+}

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
-import { Activity, Building2, CircleCheck, FileText, LayoutDashboard, LogOut, Plus,
+import { Activity, BookOpen, Building2, CircleCheck, FileText, LayoutDashboard, LogOut, Plus,
   QrCode, RefreshCcw, Shield, Users } from 'lucide-react';
 import { request, dateTime } from './client.js';
 import { RecoverySettings } from './password.jsx';
@@ -421,6 +421,7 @@ export function Workspace({ user, onLogout }) {
         <NavLink key={path} end={!path} to={'/workspace' + (path ? '/' + path : '')}><Icon size={17}/>{title}</NavLink>)}</nav>
       <div className="sidebar-account"><small>{user.email}</small><button className="small-button" disabled={action.busy}
         onClick={() => action.run(() => request('/auth/logout', { method: 'POST' }))}><LogOut size={17}/> Sign out</button></div>
+      <Link className="sidebar-help" to={admin ? "/tutorials/administer" : "/tutorials/issue"}><BookOpen size={17}/> Workspace guide</Link>
     </aside>
     <section className="workspace-content"><ActionFeedback action={action}/><Routes>
       <Route index element={<Overview user={user}/>}/>

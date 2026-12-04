@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, BadgeCheck, Building2, FileCheck2, Fingerprint, GraduationCap, LockKeyhole,
   SearchCheck, ShieldCheck } from 'lucide-react';
 import { request, dateTime } from './client.js';
 import { Workspace } from './workspace.jsx';
 import { Feedback, FileInput, TxLink } from './components.jsx';
+import { Tutorials } from './tutorials.jsx';
 import { ResetPassword } from './password.jsx';
 import './style.css';
 
@@ -15,14 +16,18 @@ function Brand() {
 }
 
 function Frame({ user, children }) {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return <div className="shell">
+    <a className="skip-link" href="#main-content">Skip to content</a>
     <header><div className="wrap topbar"><Brand/><nav aria-label="Main navigation">
       <NavLink to="/" end>Home</NavLink><NavLink to="/verify">Verify</NavLink>
+      <NavLink to="/tutorials">Tutorials</NavLink>
       <NavLink className="top-action" to={user ? '/workspace' : '/login'}>{user ? 'Workspace' : 'Staff sign in'}</NavLink>
     </nav></div></header>
-    <main>{children}</main>
+    <main id="main-content" tabIndex={-1}>{children}</main>
     <footer><div className="wrap foot"><Brand/><span>Academic certificate verification and tamper detection</span>
-      <Link to="/verify">Verify a certificate <ArrowRight size={15}/></Link></div></footer>
+      <div className="footer-links"><Link to="/verify">Verify a certificate</Link><Link to="/tutorials">Tutorials <ArrowRight size={15}/></Link></div></div></footer>
   </div>;
 }
 
@@ -33,7 +38,7 @@ function Home() {
         <h1>Verify academic<br className="desktop"/> certificates <em>online.</em></h1>
         <p>Check whether a certificate was registered by an approved institution. Upload the original PDF to see whether it matches the SHA-256 fingerprint recorded on Ethereum.</p>
         <div className="hero-actions"><Link className="button" to="/verify">Verify a certificate <ArrowRight size={19}/></Link>
-          <Link className="secondary" to="/login">Institution and admin sign in</Link></div>
+          <Link className="secondary" to="/tutorials/verify">Learn how it works</Link></div>
       </div>
       <div className="hero-illustration" aria-hidden="true">
         <div className="orbit orbit-outer"/><div className="orbit orbit-inner"/>
@@ -45,13 +50,14 @@ function Home() {
       </div>
     </div></section>
     <section className="wrap intro-section">
-      <div className="eyebrow light">How verification works</div><h2>From issuance to verification</h2>
+      <h2>What would you like to do?</h2>
       <div className="how-grid">
-        {[[Building2, 'Institution registration', 'An approved institution registers the original document’s fingerprint on Ethereum.'],
-          [SearchCheck, 'Certificate lookup', 'Enter the certificate ID or open its QR link to check the issuer and registration status.'],
-          [FileCheck2, 'File integrity check', 'Upload the original PDF to compare its exact bytes with the registered fingerprint.']]
-          .map(([Icon, title, copy]) => <article className="how-card" key={title}><span className="icon-tile"><Icon size={23}/></span>
-            <h3>{title}</h3><p>{copy}</p></article>)}
+        {[[SearchCheck, 'Check a certificate', 'Look up an ID or upload a PDF to check whether it matches.', '/verify'],
+          [FileCheck2, 'Learn to issue a certificate', 'Register a final PDF and share its verification QR code.', '/tutorials/issue'],
+          [Building2, 'Manage your institution', 'Approve issuer wallets, set up staff accounts and review activity.', '/tutorials/administer']]
+          .map(([Icon, title, copy, path]) => <Link className="how-card" key={title} to={path}>
+            <div className="how-card-top"><span className="icon-tile"><Icon size={23}/></span><ArrowRight size={19}/></div>
+            <h3>{title}</h3><p>{copy}</p></Link>)}
       </div>
     </section>
   </>;
@@ -125,6 +131,7 @@ function Verify() {
       <Feedback text={error}/>
     </form>
     {result && <Result result={result}/>}
+    <p className="help-line"><Link to="/tutorials/verify">How to verify a certificate</Link></p>
   </section>;
 }
 
@@ -170,6 +177,7 @@ function App() {
   }, []);
   return <Frame user={user}><Routes>
     <Route path="/" element={<Home/>}/>
+    <Route path="/tutorials/:topic?" element={<Tutorials/>}/>
     <Route path="/verify/:id?" element={<Verify/>}/>
     <Route path="/reset-password" element={<ResetPassword onReset={() => setUser(null)}/>}/>
     <Route path="/login" element={<Login user={user} onUser={setUser}/>}/>

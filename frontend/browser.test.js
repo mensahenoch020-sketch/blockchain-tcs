@@ -59,6 +59,12 @@ test('Built application supports staff issuance and anonymous mobile verificatio
   await desktop.goto(origin);
   await desktop.getByRole('heading', { name: /Verify academic certificates online/ }).waitFor();
   if (process.env.BROWSER_SCREENSHOT) await desktop.screenshot({ path: process.env.BROWSER_SCREENSHOT, fullPage: true });
+  await desktop.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Tutorials' }).click();
+  await desktop.getByRole('heading', { name: 'Tutorials', exact: true }).waitFor();
+  await desktop.getByRole('navigation', { name: 'Tutorial topics' }).getByRole('link', { name: 'Set up an institution' }).click();
+  await desktop.getByRole('heading', { name: 'Set up an institution', exact: true }).waitFor();
+  await desktop.getByText('Can I verify by QR code without uploading a PDF?', { exact: true }).click();
+  await desktop.getByText(/The QR code opens the public page/).waitFor();
   await signIn(adminEmail);
   await desktop.getByRole('heading', { name: 'Administrator dashboard' }).waitFor();
   await desktop.getByRole('link', { name: 'Institutions' }).click();
@@ -112,8 +118,13 @@ test('Built application supports staff issuance and anonymous mobile verificatio
   const verifyUrl = await desktop.getByRole('link', { name: 'Open verification' }).getAttribute('href');
 
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true,
-    hasTouch: true, deviceScaleFactor: 1 });
+    hasTouch: true, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   mobile.on('pageerror', error => scriptErrors.push(error.message));
+  await mobile.goto(origin + '/tutorials/verify');
+  await mobile.getByRole('heading', { name: 'Verify a certificate', exact: true }).waitFor();
+  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(await mobile.locator('.guide-article').first().evaluate(element =>
+    getComputedStyle(element).animationName), 'none');
   await mobile.goto(origin + verifyUrl);
   await expectText(mobile, 'Registered · Active');
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
