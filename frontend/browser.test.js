@@ -129,5 +129,19 @@ test('Built application supports staff issuance and anonymous mobile verificatio
   await desktop.getByRole('row').filter({ hasText: id }).getByText('revoked', { exact: true }).waitFor();
   await mobile.reload();
   await expectText(mobile, 'Revoked');
+  await desktop.getByRole('link', { name: 'Register certificate' }).click();
+  await desktop.getByRole('link', { name: 'Upload multiple PDFs' }).click();
+  await desktop.getByLabel('Certificate PDFs').setInputFiles([
+    { ...file(original), name: 'first.pdf' }, { ...file(modified), name: 'second.pdf' }
+  ]);
+  for (const [index, name] of ['first.pdf', 'second.pdf'].entries()) {
+    const form = desktop.locator('section').filter({ has: desktop.getByRole('heading', { name, exact: true }) })
+      .filter({ has: desktop.getByLabel('Certificate ID') }).last();
+    await form.getByLabel('Certificate ID').fill(id + '-B' + index);
+    await form.getByLabel('Certificate holder').fill('Sample Graduate');
+    await form.getByLabel('Qualification').fill('Telecommunication Science');
+  }
+  await desktop.getByRole('button', { name: 'Register certificates' }).click();
+  await desktop.getByText('confirmed', { exact: true }).nth(1).waitFor();
   assert.deepEqual(scriptErrors, []);
 });

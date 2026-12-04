@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { Activity, Building2, CircleCheck, FileText, LayoutDashboard, LogOut, Plus,
   QrCode, RefreshCcw, Shield, Users } from 'lucide-react';
 import { request, dateTime } from './client.js';
+import { RecoverySettings } from './password.jsx';
 import { Feedback, FileInput, TxLink } from './components.jsx';
 
 function useData(path, refresh = 0) {
@@ -141,7 +142,8 @@ function Issue() {
     if (await action.run(() => request('/certificates', { method: 'POST', body: new FormData(form) }))) form.reset();
   }
   return <>
-    <PageTitle title="Register a certificate" subtitle="Use the final PDF that the institution will provide to the graduate."/>
+    <PageTitle title="Register a certificate" subtitle="Use the final PDF that the institution will provide to the graduate."
+      action={<Link className="secondary" to="/workspace/bulk">Upload multiple PDFs</Link>}/>
     <form className="panel form form-limit" onSubmit={submit}>
       <label>Certificate ID (optional)<input name="id" maxLength={64} placeholder="Leave blank to generate an ID"/></label>
       <label>Certificate holder<input name="holder" required minLength={2} maxLength={160}/></label>
@@ -156,6 +158,93 @@ function Issue() {
       {record.state === 'pending' && record.transaction && <p>Sent to Ethereum. This page checks for confirmation automatically.</p>}
       <Link to="/workspace/records">{record.state === 'confirmed' ? 'View record and QR code' : 'Open records to synchronize'}</Link>
     </section>}
+  </>;
+}
+
+function BulkIssue() {
+  const [rows, setRows] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const active = useRef(null);
+  useEffect(() => () => active.current?.abort(), []);
+  const settle = React.useCallback(result => setRows(items => items.map(item =>
+    item.result?.id === result.id ? { ...item, result } : item)), []);
+  usePendingSync(rows.filter(row => !busy && row.result?.state === 'pending' && row.result.transaction)
+    .map(row => row.result.id), settle);
+
+  function selectFiles(event) {
+    const files = Array.from(event.target.files);
+    if (files.length > 10 || files.some(file => file.size > 5 * 1024 * 1024)) {
+      event.target.value = '';
+      setRows([]);
+      setError('Choose up to 10 PDFs, each no larger than 5 MB.');
+      return;
+    }
+    setError('');
+    setRows(files.map(file => ({ file, id: '', holder: '', qualification: '' })));
+  }
+
+  function update(index, values) {
+    setRows(items => items.map((item, position) => index === position ? { ...item, ...values } : item));
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    const ids = rows.map(row => row.id.trim().toUpperCase());
+    if (new Set(ids).size !== ids.length) {
+      setError('Use a different certificate ID for each PDF.');
+      return;
+    }
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy(true);
+    setError('');
+    try {
+      for (const [index, row] of rows.entries()) {
+        if (controller.signal.aborted) break;
+        if (row.result) continue;
+        const data = new FormData();
+        data.set('id', ids[index]);
+        data.set('holder', row.holder);
+        data.set('qualification', row.qualification);
+        data.set('file', row.file);
+        update(index, { error: '' });
+        try {
+          const result = await request('/certificates', { method: 'POST', body: data, signal: controller.signal });
+          update(index, { result });
+        } catch (failure) {
+          if (controller.signal.aborted) break;
+          update(index, { error: failure.message });
+          if ([401, 403, 429].includes(failure.status)) break;
+        }
+      }
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  return <>
+    <PageTitle title="Upload multiple certificates" subtitle="Choose up to 10 final PDFs and enter the details for each one."
+      action={<Link className="secondary" to="/workspace/records">Open certificate records</Link>}/>
+    <form className="panel form" onSubmit={submit}>
+      <label>Certificate PDFs<input type="file" accept=".pdf,application/pdf" multiple disabled={busy} onChange={selectFiles}/></label>
+      {rows.map((row, index) => <section className="panel form" key={index}>
+        <h2>{row.file.name}</h2>
+        <label>Certificate ID<input value={row.id} required minLength={3} maxLength={64} disabled={busy || Boolean(row.result)}
+          onChange={event => update(index, { id: event.target.value })}/></label>
+        <label>Certificate holder<input value={row.holder} required minLength={2} maxLength={160} disabled={busy || Boolean(row.result)}
+          onChange={event => update(index, { holder: event.target.value })}/></label>
+        <label>Qualification<input value={row.qualification} required minLength={2} maxLength={160} disabled={busy || Boolean(row.result)}
+          onChange={event => update(index, { qualification: event.target.value })}/></label>
+        {row.result && <div aria-live="polite"><Status tone={row.result.state === 'confirmed' ? 'success' : row.result.state === 'failed' ? 'error' : 'warning'}>
+          {row.result.state}</Status> <TxLink hash={row.result.transaction} chainId={row.result.chainId}/></div>}
+        <Feedback text={row.error}/>
+      </section>)}
+      <Feedback text={error}/>
+      <button className="button" disabled={busy || !rows.some(row => !row.result)}>
+        {busy ? 'Submitting certificates…' : 'Register certificates'}
+      </button>
+    </form>
   </>;
 }
 
@@ -297,8 +386,11 @@ function Audit() {
   const [filter, setFilter] = useState('all');
   const data = useData('/admin/activity', refresh);
   return <>
-    <PageTitle title="Activity log" subtitle="Review the latest 200 recorded actions, including public verification checks."
-      action={<button className="secondary" onClick={() => setRefresh(value => value + 1)}><RefreshCcw size={17}/> Refresh</button>}/>
+    <PageTitle title="Activity log" subtitle="Review the latest 200 recorded actions or export the full filtered history."
+      action={<div className="actions">
+        <a className="secondary" href={'/api/admin/activity/export?filter=' + filter} download>Export CSV</a>
+        <button className="secondary" onClick={() => setRefresh(value => value + 1)}><RefreshCcw size={17}/> Refresh</button>
+      </div>}/>
     <label className="filter">Show<select value={filter} onChange={event => setFilter(event.target.value)}>
       <option value="all">All activity</option><option value="verification">Verification checks</option><option value="staff">Staff activity</option>
     </select></label>
@@ -321,7 +413,7 @@ export function Workspace({ user, onLogout }) {
   const links = [
     ['', 'Overview', LayoutDashboard], ['records', 'Certificates', FileText],
     ...(admin ? [['institutions', 'Institutions', Building2], ['users', 'Users', Users], ['activity', 'Activity', Activity]]
-      : [['issue', 'Register certificate', Plus]])
+      : [['issue', 'Register certificate', Plus]]), ['security', 'Account security', Shield]
   ];
   return <div className="wrap workspace">
     <aside className="sidebar"><div className="sidebar-title"><Shield size={19}/>{admin ? 'Administration' : 'Institution'}</div>
@@ -332,11 +424,12 @@ export function Workspace({ user, onLogout }) {
     </aside>
     <section className="workspace-content"><ActionFeedback action={action}/><Routes>
       <Route index element={<Overview user={user}/>}/>
+      <Route path="security" element={<RecoverySettings/>}/>
       <Route path="records" element={<Records user={user}/>}/>
       {admin ? <>
         <Route path="institutions" element={<Institutions/>}/><Route path="users" element={<Accounts user={user}/>}/>
         <Route path="activity" element={<Audit/>}/>
-      </> : <Route path="issue" element={<Issue/>}/>}
+      </> : <><Route path="issue" element={<Issue/>}/><Route path="bulk" element={<BulkIssue/>}/></>}
       <Route path="*" element={<PageTitle title="Workspace page not found" subtitle="Choose a page from the workspace navigation."/>}/>
     </Routes></section>
   </div>;

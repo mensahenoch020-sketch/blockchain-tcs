@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { atomic, audit, db } from './db.js';
 import { cookieOptions, currentUser, email, hashPassword, password, sessionHash, sha256, validPassword } from './auth.js';
 import * as chain from './chain.js';
+import { exportActivity } from './audit-export.js';
 import { certificateId, certificateFor, HttpError, label, pdfUpload, register, serialized,
   synchronize, validatePdf, verify } from './certificates.js';
 
@@ -78,6 +79,10 @@ export function createApp() {
     const token = randomBytes(32).toString('hex');
     const duration = 8 * 60 * 60 * 1000;
     await atomic(async client => {
+      const locked = await client.query('SELECT enabled,password_hash FROM users WHERE id=$1 FOR UPDATE', [user.id]);
+      if (!locked.rows[0]?.enabled || locked.rows[0].password_hash !== user.password_hash) {
+        throw new HttpError(401, 'Email or password is incorrect.');
+      }
       await client.query('DELETE FROM sessions WHERE expires_at<=now() OR token_hash=$1', [sessionHash(req)]);
       await client.query('INSERT INTO sessions VALUES($1,$2,$3)', [sha256(token), user.id, new Date(Date.now() + duration)]);
       await audit(client, user.id, 'auth.login');
@@ -85,6 +90,33 @@ export function createApp() {
     res.cookie('tcs_session', token, { ...cookieOptions, maxAge: duration }).json({ role: user.role });
   });
   app.get('/api/auth/me', requireUser(), (req, res) => res.json(req.user));
+  app.post('/api/auth/recovery-code', requireUser(), limit(8, 10), async (req, res) => {
+    const body = z.object({ password: z.string().min(1).max(128) }).parse(req.body);
+    const code = randomBytes(24).toString('hex');
+    await atomic(async client => {
+      const { rows } = await client.query('SELECT * FROM users WHERE id=$1 FOR UPDATE', [req.user.id]);
+      await writableAccount(req, client);
+      if (!await validPassword(body.password, rows[0])) throw new HttpError(401, 'Current password is incorrect.');
+      await client.query('UPDATE users SET recovery_hash=$2 WHERE id=$1', [req.user.id, sha256(code)]);
+      await audit(client, req.user.id, 'auth.recovery_code_created');
+    });
+    res.json({ code });
+  });
+  app.post('/api/auth/reset-password', limit(8, 10), async (req, res) => {
+    const body = z.object({ email, code: z.string().trim().toLowerCase().regex(/^[a-f0-9]{48}$/), password })
+      .parse(req.body);
+    const hash = await hashPassword(body.password);
+    await atomic(async client => {
+      const { rows } = await client.query(
+        `UPDATE users SET password_hash=$3,recovery_hash=NULL
+         WHERE email=$1 AND recovery_hash=$2 AND enabled RETURNING id`,
+        [body.email, sha256(body.code), hash]);
+      if (!rows.length) throw new HttpError(400, 'Email or recovery code is invalid.');
+      await client.query('DELETE FROM sessions WHERE user_id=$1', [rows[0].id]);
+      await audit(client, rows[0].id, 'auth.password_reset');
+    });
+    res.clearCookie('tcs_session', cookieOptions).sendStatus(204);
+  });
   app.post('/api/auth/logout', async (req, res) => {
     await db.query('DELETE FROM sessions WHERE token_hash=$1', [sessionHash(req)]);
     res.clearCookie('tcs_session', cookieOptions).sendStatus(204);
@@ -161,7 +193,7 @@ export function createApp() {
     await serialized(async client => {
       await writableAccount(req, client);
       await atomic(async connection => {
-        const updated = await connection.query('UPDATE users SET enabled=$2 WHERE id=$1', [id, enabled]);
+        const updated = await connection.query('UPDATE users SET enabled=$2,recovery_hash=CASE WHEN $2 THEN recovery_hash ELSE NULL END WHERE id=$1', [id, enabled]);
         if (!updated.rowCount) throw new HttpError(404, 'User not found.');
         if (!enabled) await connection.query('DELETE FROM sessions WHERE user_id=$1', [id]);
         await audit(connection, req.user.id, enabled ? 'user.enabled' : 'user.disabled', id);
@@ -169,6 +201,7 @@ export function createApp() {
     });
     res.json({ enabled });
   });
+  app.get('/api/admin/activity/export', requireUser('admin'), exportActivity);
   app.get('/api/admin/activity', requireUser('admin'), async (_, res) => {
     const { rows } = await db.query(
       `SELECT a.id,a.action,a.subject,a.detail,a.created_at,u.email AS actor

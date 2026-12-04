@@ -6,6 +6,7 @@ import { ArrowRight, BadgeCheck, Building2, FileCheck2, Fingerprint, GraduationC
 import { request, dateTime } from './client.js';
 import { Workspace } from './workspace.jsx';
 import { Feedback, FileInput, TxLink } from './components.jsx';
+import { ResetPassword } from './password.jsx';
 import './style.css';
 
 function Brand() {
@@ -153,6 +154,7 @@ function Login({ user, onUser }) {
       <button className="button" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={19}/></button>
       <Feedback text={error}/>
     </form>
+    <p className="help-line"><Link to="/reset-password">Forgot your password?</Link></p>
     <p className="help-line">Checking a certificate? <Link to="/verify">Go to public verification</Link></p>
   </section>;
 }
@@ -169,6 +171,7 @@ function App() {
   return <Frame user={user}><Routes>
     <Route path="/" element={<Home/>}/>
     <Route path="/verify/:id?" element={<Verify/>}/>
+    <Route path="/reset-password" element={<ResetPassword onReset={() => setUser(null)}/>}/>
     <Route path="/login" element={<Login user={user} onUser={setUser}/>}/>
     <Route path="/workspace/*" element={user === undefined ? <p className="wrap page" role="status">Loading workspace…</p> :
       user ? <Workspace user={user} onLogout={() => setUser(null)}/> : <Navigate to="/login" replace/>}/>

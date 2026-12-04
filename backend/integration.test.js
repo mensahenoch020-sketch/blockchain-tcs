@@ -223,6 +223,37 @@ test('Real Express, PostgreSQL and Hardhat workflow', async t => {
     assert.ok(activity.data.some(row => row.action === 'certificate.verified' && row.detail === 'mismatch'));
   });
 
+  await t.test('audit CSV is admin-only, respects filters and escapes spreadsheet formulas', async () => {
+    await db.query("INSERT INTO activity_logs(action,detail) VALUES ('test.export', '=2+2')");
+    const path = '/admin/activity/export';
+    assert.equal((await api(path, 'GET', null, issuerCookie)).status, 403);
+    const exported = await api(path, 'GET', null, adminCookie);
+    assert.equal(exported.status, 200);
+    assert.match(exported.headers.get('content-disposition'), /credential-activity.csv/);
+    assert.ok(exported.data.toString().includes(`"'=2+2"`));
+    const filtered = (await api(path + '?filter=verification', 'GET', null, adminCookie)).data.toString();
+    assert.match(filtered, /certificate\.verified/);
+    assert.doesNotMatch(filtered, /test\.export/);
+  });
+
+  await t.test('password recovery requires a saved code and invalidates all existing sessions', async () => {
+    const create = '/auth/recovery-code';
+    const reset = '/auth/reset-password';
+    assert.equal((await api(create, 'POST', { password: 'incorrect' }, adminCookie)).status, 401);
+    const first = await api(create, 'POST', { password: credentials.password }, adminCookie);
+    const second = await api(create, 'POST', { password: credentials.password }, adminCookie);
+    assert.equal(second.status, 200);
+    assert.match(second.data.code, /^[a-f0-9]{48}$/);
+    const replacement = { email: credentials.email, password: randomBytes(18).toString('hex') };
+    assert.equal((await api(reset, 'POST', { ...replacement, code: first.data.code })).status, 400);
+    const body = { ...replacement, code: second.data.code };
+    assert.equal((await api(reset, 'POST', body)).status, 204);
+    assert.equal((await api(reset, 'POST', body)).status, 400);
+    assert.equal((await api('/auth/me', 'GET', null, adminCookie)).status, 401);
+    assert.equal((await api('/auth/login', 'POST', credentials)).status, 401);
+    adminCookie = cookieOf(await api('/auth/login', 'POST', replacement));
+  });
+
   await t.test('user disabling invalidates the existing session and logout removes the administrator session', async () => {
     assert.equal((await api('/admin/users/' + issuer, 'PATCH', { enabled: false }, adminCookie)).status, 200);
     assert.equal((await api('/auth/me', 'GET', null, issuerCookie)).status, 401);

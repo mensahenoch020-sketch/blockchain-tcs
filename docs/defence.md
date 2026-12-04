@@ -23,3 +23,9 @@
 - **Ethereum** executes the contract rules and keeps the transaction history. The contract checks the issuing wallet every time a certificate is registered.
 - **PostgreSQL** links the official record and its private PDF to the on-chain registration. Its staging row lets the API recover from a failure between blockchain confirmation and database finalization.
 - **The QR code** encodes a public verification URL with the certificate ID. An uploaded PDF is needed to establish an exact file match.
+
+## Additional staff workflows
+
+- Under **Account security**, enter your current password to generate and save a one-time recovery code. Use **Forgot your password?** on the staff login screen to recover the account with its email and saved code. After a reset, generate a fresh code while signed in.
+- An approved officer can choose **Upload multiple PDFs** from **Register certificate** and supply a distinct ID and metadata for each PDF. Results are displayed per certificate.
+- An administrator can select an activity filter and use **Export CSV** to download the matching history.
