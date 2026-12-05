@@ -5,10 +5,10 @@ export function Feedback({ text, kind = 'error' }) {
   return text ? <p role={kind === 'error' ? 'alert' : 'status'} className={'feedback ' + kind}>{text}</p> : null;
 }
 
-export function FileInput({ required = false }) {
+export function FileInput({ required = false, id, onChange, disabled = false }) {
   return <label className="file-field">
-    <span><UploadCloud size={22}/> {required ? 'Original certificate PDF' : 'Certificate PDF (optional)'}</span>
-    <input name="file" type="file" accept=".pdf,application/pdf" required={required}/>
+    <span><UploadCloud size={22}/> {required ? 'Original certificate PDF' : 'PDF you received'}</span>
+    <input name="file" type="file" accept=".pdf,application/pdf" required={required} id={id} onChange={onChange} disabled={disabled}/>
     <small>PDF only, up to 5 MB</small>
   </label>;
 }

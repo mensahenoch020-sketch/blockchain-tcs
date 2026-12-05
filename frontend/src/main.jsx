@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, BadgeCheck, Building2, FileCheck2, Fingerprint, GraduationCap, LockKeyhole,
+import { ArrowRight, BadgeCheck, Building2, FileCheck2, Fingerprint, GraduationCap, Info, LockKeyhole,
   SearchCheck, ShieldCheck } from 'lucide-react';
 import { request, dateTime } from './client.js';
 import { Workspace } from './workspace.jsx';
@@ -65,7 +65,7 @@ function Home() {
 
 const outcome = {
   match: ['Verified File Match', 'The uploaded PDF matches the fingerprint registered on Ethereum. The certificate is active and the issuer is approved.', 'success'],
-  registered: ['Registered · Active', 'The certificate ID is registered. Upload a PDF to check whether the file matches the original.', 'neutral'],
+  registered: ['Registration Found · File Unchecked', 'The ID belongs to an active certificate. A copied QR code can open this same record. Upload the PDF you received to check the file itself.', 'neutral'],
   mismatch: ['Document Mismatch', 'The uploaded file differs from the registered PDF. Rescanning or saving the document in a different format can change its fingerprint.', 'warning'],
   revoked: ['Revoked', 'The certificate is no longer active.', 'error'],
   not_found: ['Not Found', 'No certificate with this ID was found on the configured blockchain. Check the characters and try again.', 'warning'],
@@ -75,10 +75,12 @@ const outcome = {
 
 function Result({ result }) {
   const [heading, detail, tone] = outcome[result.status];
+  const Icon = result.status === 'match' ? FileCheck2 : Info;
   return <section className={'result panel ' + tone} aria-live="polite">
-    <div className="result-heading"><span className="icon-tile"><FileCheck2 size={25}/></span><h2>{heading}</h2></div>
+    <div className="result-heading"><span className="icon-tile"><Icon size={25}/></span><h2>{heading}</h2></div>
     <p>{detail}</p>
-    <dl><dt>Certificate ID</dt><dd>{result.id}</dd>
+    {result.status === 'registered' && <a className="secondary verification-next" href="#verify-file">Choose the PDF you received</a>}
+    <dl>{result.filename && <><dt>File checked</dt><dd>{result.filename}</dd></>}<dt>Certificate ID</dt><dd>{result.id}</dd>
       {result.institution && <><dt>Issuing institution</dt><dd>{result.institution}</dd></>}
       {result.registeredAt && <><dt>Registered</dt><dd>{dateTime(result.registeredAt)}</dd>
         <dt>Network</dt><dd>{result.chainId === 11155111 ? 'Ethereum Sepolia' : 'Local Ethereum'}</dd></>}
@@ -92,9 +94,11 @@ function Verify() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(Boolean(id));
+  const [hasFile, setHasFile] = useState(false);
   useEffect(() => {
     setResult(null);
     setError('');
+    setHasFile(false);
     if (!id) { setBusy(false); return; }
     const controller = new AbortController();
     setBusy(true);
@@ -115,8 +119,16 @@ function Verify() {
     setError('');
     setResult(null);
     const data = new FormData(event.currentTarget);
-    if (!data.get('file')?.size && !data.get('file')?.name) data.delete('file');
-    try { setResult(await request('/verify', { method: 'POST', body: data })); }
+    const fileCheck = event.nativeEvent.submitter?.value === 'file';
+    const file = data.get('file');
+    if (!fileCheck) data.delete('file');
+    try {
+      const checked = await request('/verify', { method: 'POST', body: data });
+      setResult({
+        ...checked,
+        filename: fileCheck && ['match', 'mismatch'].includes(checked.status) ? file.name : null
+      });
+    }
     catch (error) {
       if (!error.status || error.status >= 500) setResult({ id: String(data.get('id')).trim(), status: 'unavailable' });
       else setError(error.message);
@@ -124,10 +136,19 @@ function Verify() {
   }
   return <section className="wrap page narrow">
     <div className="eyebrow light"><ShieldCheck size={17}/> Public verification</div>
-    <h1>Verify a certificate</h1><p className="lede">Enter a certificate ID to check its registration. Add the original PDF to check the file itself.</p>
+    <h1>Verify a certificate</h1><p className="lede">Look up the certificate ID, or compare the PDF you received with the issuer’s registered file.</p>
     <form className="panel form" onSubmit={check} key={id || 'lookup'}>
-      <label>Certificate ID<input name="id" placeholder="e.g. TCS-DEMO-001" defaultValue={id || ''} maxLength={64} required/></label>
-      <FileInput/><button className="button" disabled={busy}><SearchCheck size={19}/>{busy ? 'Checking…' : 'Check certificate'}</button>
+      <label>Certificate ID<input name="id" placeholder="e.g. TCS-DEMO-001" defaultValue={id || ''} maxLength={64}
+        disabled={busy} onChange={() => setResult(null)} required/></label>
+      <FileInput id="verify-file" disabled={busy} onChange={event => {
+        setHasFile(Boolean(event.target.files.length));
+        setResult(current => current?.status === 'registered' ? current : null);
+      }}/>
+      <div className="actions">
+        <button className="button" value="file" disabled={busy || !hasFile}><FileCheck2 size={19}/> Verify PDF</button>
+        <button className="secondary" value="id" disabled={busy}><SearchCheck size={19}/> Check ID only</button>
+      </div>
+      {busy && <p role="status">Checking certificate…</p>}
       <Feedback text={error}/>
     </form>
     {result && <Result result={result}/>}

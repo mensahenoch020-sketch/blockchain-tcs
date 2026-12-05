@@ -9,7 +9,7 @@ const topics = {
     steps: [
       ['Find the certificate ID', 'Enter the ID shown on the certificate, or scan its QR code with your phone to open a verification page with the ID filled in.'],
       ['Choose how to verify', 'Check the ID for registration status, or attach the original PDF (up to 5 MB) to check the exact file.'],
-      ['Read the result', 'Verified File Match means the PDF matches the registered fingerprint. Registered · Active confirms the ID only. Document Mismatch means the files differ, and Revoked means the issuer or administrator cancelled the certificate.']
+      ['Read the result', 'Verified File Match means the PDF matches the registered fingerprint. Registration Found · File Unchecked confirms the ID only. A QR code can be copied, so verify the PDF you received to check the file itself. Document Mismatch means the files differ, and Revoked means the issuer or administrator cancelled the certificate.']
     ],
     action: ['/verify', 'Open public verification']
   },

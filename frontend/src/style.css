@@ -237,3 +237,5 @@ tr:last-child td { border-bottom: 0; }
   @keyframes enter-page { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes float-badge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 }
+
+.verification-next { margin: 0 0 14px; }

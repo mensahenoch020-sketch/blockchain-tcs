@@ -126,13 +126,18 @@ test('Built application supports staff issuance and anonymous mobile verificatio
   assert.equal(await mobile.locator('.guide-article').first().evaluate(element =>
     getComputedStyle(element).animationName), 'none');
   await mobile.goto(origin + verifyUrl);
-  await expectText(mobile, 'Registered · Active');
+  await expectText(mobile, 'Registration Found · File Unchecked');
+  assert.equal(await mobile.getByRole('button', { name: 'Verify PDF' }).isDisabled(), true);
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await mobile.locator('input[type=file]').setInputFiles(file(original));
-  await mobile.getByRole('button', { name: 'Check certificate' }).click();
+  await mobile.getByRole('button', { name: 'Verify PDF' }).click();
   await expectText(mobile, 'Verified File Match');
+  await expectText(mobile, 'File checked');
   await mobile.locator('input[type=file]').setInputFiles(file(modified));
-  await mobile.getByRole('button', { name: 'Check certificate' }).click();
+  assert.equal(await mobile.getByText('Verified File Match', { exact: true }).count(), 0);
+  await mobile.getByRole('button', { name: 'Check ID only' }).click();
+  await expectText(mobile, 'Registration Found · File Unchecked');
+  await mobile.getByRole('button', { name: 'Verify PDF' }).click();
   await expectText(mobile, 'Document Mismatch');
 
   await desktop.getByRole('row').filter({ hasText: id }).getByRole('button', { name: 'Revoke', exact: true }).click();
